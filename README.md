@@ -1,184 +1,216 @@
-# LiveArea Search 简体中文汉化版（含中文输入修复）
+# LiveArea Search 简体中文版（源码重编 · 中文输入修复 · 拼音检索 · 气泡名检索）
 
-基于 [devnoname120/livearea-search](https://github.com/devnoname120/livearea-search) **v1.0.4** 的二进制汉化补丁，并修复 PS Vita 系统输入法打不出中文的问题。
+基于 [devnoname120/livearea-search](https://github.com/devnoname120/livearea-search) **v1.0.4** 的简体中文加强版。
 
-> 本项目只修改 `.suprx` 内部字符串与一处 IME 选项位，不涉及上游源码构建，也不改动任何系统文件。
+与之前的二进制汉化版不同，**本版是从上游源码重新编译**，因此可以做二进制补丁做不到的事：中文输入候选、拼音／首字母检索、气泡名（改名后的名字）与官方标题双来源检索。
+
+- 适用机型：PS Vita / PS TV，3.60 / 3.65 系列（实机在 3.65 + enso_ex v5.0 上验证）
+- 安装位置：`ur0:/tai/livearea_search/`，需要 taiHEN（`*main` 注入）
 
 ---
 
-## 一、这个版本解决了什么
+## 一、和官方英文原版有什么不同
 
-原版 LiveArea Search 在中文系统下有两个明显问题：
-
-| 问题 | 表现 | 本版处理 |
+| 项目 | 官方英文原版 v1.0.4 | 本版 |
 | --- | --- | --- |
-| 界面是英文 | 列表为空、无匹配、计数、时间分组全是英文 | 已汉化（`Close` 因字节空间不足保留英文） |
-| 输入中文没候选 | 弹出键盘能切中文拼音，但没有任何候选汉字，打不出中文 | 已修复 |
+| 界面语言 | 英文 | 简体中文 |
+| 输入中文 | 拼音键盘能切出来，但**没有任何候选汉字**，等于打不出中文 | 候选汉字正常出现，可上屏、可搜 |
+| 中文搜索 | 必须先上屏才能搜，且只能搜官方标题 | 上屏可搜，**未上屏的拼音串也能搜**（`youxi` → 游戏） |
+| 拼音／首字母 | 无 | 全拼与首字母都能命中（`youxi`、`yx` → 游戏；`gwlr` → 怪物猎人） |
+| 检索名称来源 | 只有系统 `SceLsdb` 的官方标题 | 官方标题 **+** `app.db` 里气泡显示名（气泡改名工具改过的名字也能搜到） |
+| 名字显示 | 官方标题原样输出，标题内带换行时**结果行整行空白** | 换行／回车／制表符折叠成空格，显示气泡名优先，不再空白 |
+| 文件大小 | 43604 字节 | 65616 字节（多了拼音表与 SQLite 解析代码） |
 
-第二个问题是本分支的重点。上游源码主动关闭了系统输入法的「输入辅助」：
-
-```cpp
-// src/vita/search_overlay.cpp:25
-const int kImeOptionNoAssistance = 0x04;
-
-// src/vita/search_overlay.cpp:728（BeginImeEdit 内）
-ime_param.option |= kImeOptionNoAssistance;
-```
-
-`0x04` 即 PSV SDK 的 `SCE_IME_OPTION_NO_ASSISTANCE`，作用是关闭候选词与联想输入。副作用是：键盘布局仍可切到中文拼音，但缺少候选字列表，等于无法真正输入中文。
-
-本版把这一位置位改为清位（`orr` → `bic`），系统输入法恢复候选词。
+一句话：原版是「英文界面 + 打不出中文」；本版是「中文界面 + 能打中文 + 能用拼音找 + 改过名的气泡也能找」。
 
 ---
 
-## 二、文件与校验值
+## 二、具体改了什么
 
-### 成品（放进设备即可用）
+所有改动都在本插件自身，**不修改任何系统文件**：不动 `app.db`、不动 `iconlayout.ini`、不动 `boot_config.txt`。
 
-| 文件 | 大小 | MD5 |
-| --- | --- | --- |
-| `dist/livearea_search.suprx` | 43604 | `C3C384CA0DC47E195ABA7F219E488594` |
-| `dist/livearea_search_plugin.rco` | 9005 | `A3459E53F218FAA37FD65AAED5B972A5` |
+### 1. 界面汉化
 
-`.rco` 与官方 v1.0.4 完全一致，未作任何改动，仅随包提供便于安装。
-
-### 对照版本（仅供比对与回退，不必安装）
-
-| 文件 | 大小 | MD5 | 说明 |
-| --- | --- | --- | --- |
-| `refs/livearea_search_v1.0.4_original.suprx` | 43604 | `1496EB35FEF146FDC9E9760898409A68` | 上游 v1.0.4 原始文件 |
-| `refs/livearea_search_zh_no_imefix.suprx` | 43604 | `CB363C1189A3280E659EB7655F7495FE` | 只有汉化、未修输入（中间版本） |
-
-三个 `.suprx` 都保持相同的文件大小 43604 字节，区别仅在压缩数据段内容。
-
----
-
-## 三、安装
-
-1. 把 `dist/` 下两个文件放进设备目录 `ur0:/tai/livearea_search/`
-
-   ```
-   ur0:/tai/livearea_search/livearea_search.suprx
-   ur0:/tai/livearea_search/livearea_search_plugin.rco
-   ```
-
-   `.rco` 是界面资源，必须与 `.suprx` 放在同一目录。若你已经装过官方版，把目录里的 `.suprx` 替换掉即可，`.rco` 不用动。
-
-2. 在 `ur0:/tai/config.txt` 的 `*main` 段加入一行（已装过则核对即可，无需重复添加）：
-
-   ```
-   *main
-   ur0:tai/livearea_search/livearea_search.suprx
-   ```
-
-3. 重启设备；或在不重启的情况下重新载入 taiHEN 配置。
-
-4. 打开 LiveArea 搜索（默认 `L` + `R` + `Select`，可在设置中确认），弹出键盘后切到中文，应能看到候选汉字并可正常搜索中文应用名。
-
----
-
-## 四、中文输入的修复原理
-
-### 补丁位置
-
-PS Vita 的 `.suprx` 是 SCE SELF 容器，本文件结构：
-
-| 段 | 物理偏移 | 压缩长度（段表登记） | 解压后长度 | 内容 |
-| --- | --- | --- | --- | --- |
-| 段1 | `0x1000` | 30356 | 46684 | 主代码（纯 Thumb-2，无 ELF 头） |
-| 段2 | `0x86B0` | 9123 | 28524 | 数据段 |
-
-段1 解压后偏移 `0x4A66` 处，对应源码 `BeginImeEdit()` 中的选项置位指令：
-
-| | 字节 | 反汇编 | 含义 |
-| --- | --- | --- | --- |
-| 修改前 | `43 F0 04 03` | `orr.w r3, r3, #4` | 打开「关闭辅助」标志 |
-| 修改后 | `23 F0 04 03` | `bic.w r3, r3, #4` | 清除「关闭辅助」标志 |
-
-Thumb-2 数据操作编码为 `1111 0i0 OOOO S Rn 0 imm3 Rd imm8`，其中 `OOOO` 为操作码：`0100` 是 `ORR`（`0xF040 | Rn`），`0001` 是 `BIC`（`0xF020 | Rn`）。因此 `0xF043 → 0xF023`，小端字节序下只需把首字节 `0x43` 改成 `0x23`。
-
-**整份文件只差这 1 个字节。** 段2、压缩段表、汉化字符串均未变动。
-
-### 重压缩
-
-修改后按上游相同参数重压段1，结果 30334 字节，未超过段表登记的 30356 字节容量，因此段表无需修改：
-
-```python
-zlib.compressobj(6, zlib.DEFLATED, 15, 7, zlib.Z_DEFAULT_STRATEGY)
-```
-
-完整可复现脚本见 `tools/patch_input_fix.py`，带补丁点内容校验，输入不对会直接中止，不会误伤其它文件。
-
-```bash
-python tools/patch_input_fix.py refs/livearea_search_zh_no_imefix.suprx out.suprx
-# 输出 MD5 应为 C3C384CA0DC47E195ABA7F219E488594
-```
-
-### 编码层本来就是正常的
-
-排查时专门确认过，本插件的 UTF-8 链路没有问题，不需要另做修复：
-
-- 读取输入框：`src/vita/search_overlay.cpp` 用 `search_box_->GetString(query_wide)` 拿到 UTF-16，再经 `paf::common::Utf16ToUtf8()` 转 UTF-8。
-- 匹配：`src/core/app_index.cpp` 的 `NormalizeForSearch()` 按 Unicode 码点处理，`AppendUtf8(codepoint, output)` 保留中日韩码点，匹配用字节串 `find()`。
-
-也就是说：只要键盘能吐出候选汉字，搜索就能命中中文标题。唯一卡点就是那个被主动关掉的 IME 辅助选项。
-
----
-
-## 五、与「气泡改名助手」中文输入修复的关系
-
-本修复参考了同组织的 [FakeName-Changer-For-PSVita-zhCN](https://github.com/Moyxi-Team/FakeName-Changer-For-PSVita-zhCN)（气泡改名助手汉化版）中「系统输入法修复」的思路，但两者的病因并不相同：
-
-| 项目 | 根因 | 修复方式 |
-| --- | --- | --- |
-| 气泡改名助手 | lpp-vita 引擎层：`utf2ascii` / `ascii2utf` 不是标准 UTF-8↔UTF-16 转换；`lua_input()` 回传缓冲区按字节数分配（2049），中文会溢出截断 | 改引擎源码：标准 UTF-8↔UTF-16 转换、缓冲区扩到 `2048*3+1`，并设 `supportedLanguages = 0x0001FFFF` |
-| LiveArea Search | 应用层：主动 `option |= 0x04` 关闭候选词 | 二进制里把置位改清位 |
-
-结论：改名项目的问题在「有候选词但回传乱码」，LiveArea Search 的问题在「根本没有候选词」。所以本分支不需要扩缓冲区、也不需要改语言支持位。
-
----
-
-## 六、汉化范围
-
-已汉化的字符串（在段2 数据段）：
-
-| 原文 | 译文 |
+| 原文 | 本版 |
 | --- | --- |
 | `No recent apps` | `暂无记录` |
 | `No matching apps` | `没有匹配的应用` |
 | `%u entries` | `共%u项` |
 | `Recent` | `最近` |
 
-`Close` 保留英文原样：该位置可用空间只有 6 字节，中文替换需要更长的 UTF-8 序列，强行改写会破坏相邻数据。
+`Close` 保留英文：该位置在 `.rco` 里可用空间只有 6 字节，中文 UTF-8 序列更长，硬改会破坏相邻数据。
 
----
+### 2. 中文输入修复（重点）
 
-## 七、回退
+上游源码在弹出键盘时主动关掉了系统输入法的「输入辅助」：
 
-出任何异常都可以退回**纯汉化版**或**官方原版**，两者都在 `refs/` 里：
+```cpp
+// src/vita/search_overlay.cpp
+const int kImeOptionNoAssistance = 0x04;   // = SCE_IME_OPTION_NO_ASSISTANCE
 
-| 目标 | 操作 | 恢复后 MD5 |
+// BeginImeEdit() 内
+ime_param.option |= kImeOptionNoAssistance;   // 原版：置位 → 关闭候选词
+```
+
+结果就是：键盘布局能切到中文拼音，但候选汉字列表被关闭，怎么打都上不了屏。本版改成清位：
+
+```cpp
+ime_param.option &= ~kImeOptionNoAssistance;  // 本版：保持候选词与联想
+```
+
+> 早期版本是用二进制补丁实现同样的效果：段1 解压后 `0x4A66` 处 `43 F0 04 03`（`orr.w r3,r3,#4`）改成 `23 F0 04 03`（`bic.w r3,r3,#4`），整份文件只差 1 个字节。本版是源码改，效果一致。脚本仍留在 `tools/patch_input_fix.py`，供只想打补丁不想重编的人使用。
+
+### 3. 拼音与首字母检索
+
+新增拼音检索层，源码级三处：
+
+| 文件 | 作用 |
+| --- | --- |
+| `src/core/pinyin_table.h` | 6763 个汉字、400 个音节的主读音表（无调），由 `tools/gen_pinyin_table.py` 生成 |
+| `src/core/pinyin.cpp` | `BuildPinyinKeys()`：把 UTF-8 标题展开成「全拼」与「首字母」两个检索键 |
+| `include/livearea_search/pinyin.h` | 对外接口 |
+
+规则：
+
+- 只有查询串是**纯 ASCII 字母数字**时才走拼音匹配（中文查询不影响原有匹配）；
+- 全拼前缀、首字母前缀优先，随后是全拼／首字母的包含匹配；
+- 汉字按 GB2312 主读音（多音字取主读音），ASCII 字母数字原样保留，标点符号忽略；
+- 生效时间点在「未上屏」阶段也算：输入 `youxi` 但还没选字，列表已经能出结果。
+
+主机侧算例（构建时自动跑）：
+
+| 输入 | 命中 |
+| --- | --- |
+| `youxi` | 游戏 |
+| `yx` | 游戏 |
+| `zzhx` | 最终幻想X |
+| `wdsj` | 我的世界 |
+| `gwlr` | 怪物猎人 携带版3 |
+
+### 4. 两个名称来源：官方标题 + 气泡名
+
+PS Vita 上的应用名有两个来源，原版只用了第一个：
+
+| 来源 | 读取方式 | 谁改的 |
 | --- | --- | --- |
-| 退回纯汉化（只是又打不出中文） | 用 `refs/livearea_search_zh_no_imefix.suprx` 覆盖设备上的 `.suprx` | `CB363C1189A3280E659EB7655F7495FE` |
-| 退回官方原版 | 用 `refs/livearea_search_v1.0.4_original.suprx` 覆盖 | `1496EB35FEF146FDC9E9760898409A68` |
+| 官方标题 | 系统 `SceLsdb` 的 `GetTitle`（`title` / `short_title` / `name` 依次回退） | 游戏本体 PARAM.SFO |
+| 气泡名 | `ur0:shell/db/app.db` → `tbl_appinfo_icon.title` | 气泡改名工具（如 [FakeName-Changer](https://github.com/Moyxi-Team/FakeName-Changer-For-PSVita-zhCN)） |
 
-覆盖后重启即可生效。`.rco` 两个版本通用，不用换。
+本版把两者合并：**显示优先用气泡名**（和桌面上看到的一致），官方标题作为检索别名保留；反之若某个应用只有官方标题，也只影响显示、不影响检索。两个来源的名字都能搜到。
+
+副作用修复：官方标题常带换行，例如 `刀劍神域\n―虛空斷章―`，原版直接把带换行的字符串塞进单行结果，整行渲染成空白。本版在 `catalog_record.cpp` 里把换行、回车、制表符折叠成单个空格并去首尾空格。
+
+### 5. 气泡名的读取方式：不依赖系统 `SceSqlite`
+
+这一点花了不少时间。最初设想是调用系统 SQLite 模块去查 `app.db`，实机日志直接给出答案：
+
+```
+appdb names: SceSqlite export resolve failed
+```
+
+在 3.65 的 `SceShell` 进程里，按 SDK 的库 NID 解析 `SceSqlite` 导出会失败，气泡名一条都读不到。所以本版改为**按 SQLite 文件格式直接只读解析** `ur0:shell/db/app.db`：
+
+- 只读页 1（`sqlite_master`），找到 `tbl_appinfo_icon` 的根页号；
+- 遍历该表的 B-tree 叶子页，只取 `titleId` 与 `title` 两列；
+- 支持大字段的溢出页（payload 跨页拼接）；
+- 全程只读文件，不写、不改、不建临时文件；任何一步失败就静默降级回只用官方标题，绝不影响插件加载。
+
+开发时用设备导出的同一份 `app.db` 做了逐字对照：`tbl_appinfo_icon` 共 270 行（242 个游戏标题 + 28 个分类文件夹），解析结果与 `sqlite3` 查询 242 条游戏标题完全一致。解析成功时日志会写 `appdb names: parsed 242`。
 
 ---
 
-## 八、验证状态（请务必阅读）
+## 三、文件与校验值
 
-诚实说明当前验证程度：
+### 成品（放到设备就能用）
 
-- **已验证**：补丁过程可复现，脚本从纯汉化版生成的产物 MD5 与本项目发布文件一致；段1 解压后回验差异仅 `0x4A66` 一字节；段2 逐字节比对未变；文件总大小未变；成品已写入设备 `ur0:/tai/livearea_search/livearea_search.suprx` 并回读 MD5 一致（43604 字节 / `C3C384CA0DC47E195ABA7F219E488594`）。
-- **未验证**：实机端到端的中文候选词与中文搜索命中。发布时尚未在设备上完成重启后的输入测试。
+| 文件 | 大小 | MD5 |
+| --- | --- | --- |
+| `dist/livearea_search.suprx` | 65616 | `010992D8D4233AB8EC2ABE5E97CE6BD0` |
+| `dist/livearea_search_plugin.rco` | 9005 | `A3459E53F218FAA37FD65AAED5B972A5` |
 
-如果实机出现异常（键盘异常、插件不加载、界面错乱），按第七节回退并麻烦提 issue 说明现象与系统版本。
+`.rco` 与官方 v1.0.4 完全一致，未作任何改动，随包提供只为安装方便。
+
+### 参照版本（仅供比对与回退）
+
+| 文件 | 大小 | MD5 | 说明 |
+| --- | --- | --- | --- |
+| `refs/livearea_search_v1.0.4_original.suprx` | 43604 | `1496EB35FEF146FDC9E9760898409A68` | 上游官方原版 |
+| `refs/livearea_search_zh_no_imefix.suprx` | 43604 | `CB363C1189A3280E659EB7655F7495FE` | 只有汉化，没修输入法（中间版本） |
+| `refs/livearea_search_imefix_binaryonly.suprx` | 43604 | `C3C384CA0DC47E195ABA7F219E488594` | 二进制汉化 + IME 修复（无拼音、无气泡名，本版的前身） |
 
 ---
 
-## 九、致谢与授权
+## 四、安装
 
-- 上游项目：[devnoname120/livearea-search](https://github.com/devnoname120/livearea-search)（作者 devnoname120）。本项目仅做本地化与缺陷修复，版权归原作者。
-- 输入法修复思路参考：[Moyxi-Team/FakeName-Changer-For-PSVita-zhCN](https://github.com/Moyxi-Team/FakeName-Changer-For-PSVita-zhCN)。
-- 本项目遵循上游授权条款；若上游无明确协议，请在使用前自行确认。
+1. 把 `dist/` 下两个文件放进设备：
+
+   ```
+   ur0:/tai/livearea_search/livearea_search.suprx
+   ur0:/tai/livearea_search/livearea_search_plugin.rco
+   ```
+
+   `.rco` 必须和 `.suprx` 同目录。装过旧版的话，只替换 `.suprx` 即可，`.rco` 不用换。
+
+2. `ur0:/tai/config.txt` 的 `*main` 段确认有这一行（已装过则无需重复添加）：
+
+   ```
+   *main
+   ur0:tai/livearea_search/livearea_search.suprx
+   ```
+
+3. 重启设备，或重新载入 taiHEN 配置。
+
+4. 调出搜索（默认 `L` + `R` + `Select`）：键盘里切到中文，候选汉字应正常出现；打 `youxi` 不上屏也能看到「游戏」。
+
+---
+
+## 五、已验证 / 未验证
+
+实机：3.65 + enso_ex v5.0，`ur0:/tai/livearea_search/`。
+
+- 已验证：插件正常加载进主界面；中文输入候选可上屏；拼音与首字母检索命中；气泡名被读取，「刀剑」可同时命中多款改名后的刀剑神域；官方标题带换行不再出现空白行；未上屏拼音可搜。
+- 已验证：写入设备后回读 MD5 与本地一致，导入库表未新增系统依赖。
+- 未验证：3.60 真机、PS TV、其他固件组合；非 GB2312 汉字（生僻字、繁体异体字）的拼音检索会走不到，按 Unicode 原文匹配仍然有效。
+
+出问题请附：系统版本、插件目录列表、`ur0:/data/livearea_search/` 下的日志（含 `appdb_names.log`）。
+
+---
+
+## 六、回退
+
+| 目标 | 操作 |
+| --- | --- |
+| 退回二进制汉化 + IME 修复版 | 用 `refs/livearea_search_imefix_binaryonly.suprx` 覆盖设备上的 `.suprx` |
+| 退回纯汉化版 | 用 `refs/livearea_search_zh_no_imefix.suprx` 覆盖 |
+| 退回官方英文原版 | 用 `refs/livearea_search_v1.0.4_original.suprx` 覆盖 |
+
+覆盖后重启生效。`.rco` 各版本通用，不用换。若插件异常导致无法进主界面，按住 `L` 启动可跳过 taiHEN 插件进入系统，再用 FTP/文件管理器换回旧文件。
+
+---
+
+## 七、从源码构建
+
+本仓库 `src/` `include/` `core` 目录为本分支改动过与新增的源文件，完整可编译源码树见 Release 附件的源码包。
+
+依赖：
+
+- [VitaSDK](https://vitasdk.org/)（`arm-vita-eabi` 工具链）
+- `ScePaf` 相关头与 stub（上游同款依赖）
+
+构建时注意一点：本分支新增了 `ScePafStdc`、`ScePafThread` 两个导入库，如果本地 stub 的变量都指向 `.vitalink.vstubs.ScePaf`，链接出的 `.suprx` 会在启动时崩溃（进不去主界面）。判断方法是检查生成物导入表的库名是否与设备可用版一致。本分支的产物已核对：14 条导入库逐条一致，槽位 02 为 `ScePafStdc`、槽位 07 为 `ScePafThread`。
+
+拼音表不需要手工维护：
+
+```bash
+python tools/gen_pinyin_table.py > src/core/pinyin_table.h
+```
+
+脚本用 GB2312 汉字集 + `pypinyin` 主读音生成 6763 条记录、400 个音节，可重复生成，输出与原表逐条一致。
+
+---
+
+## 八、致谢与授权
+
+- 上游：[devnoname120/livearea-search](https://github.com/devnoname120/livearea-search)（作者 devnoname120），版权归原作者。
+- 气泡名思路与中文输入参考：[Moyxi-Team/FakeName-Changer-For-PSVita-zhCN](https://github.com/Moyxi-Team/FakeName-Changer-For-PSVita-zhCN)。
+- 本仓库只做简体中文本地化与缺陷修复，遵循上游授权条款；上游若无明确协议，使用前请自行确认。
